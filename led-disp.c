@@ -4,17 +4,6 @@
 #include "hardware/spi.h"
 #include "led-disp.h"
 
-#define PIN_DC   16
-#define PIN_CS1  17
-#define PIN_CS2  6
-#define PIN_SCK  18
-#define PIN_MOSI 19
-#define PIN_RES  22
-
-#define SPI_PORT spi0
-
-
-
 oled_t oled1 = { .cs = PIN_CS1 };
 oled_t oled2 = { .cs = PIN_CS2 };
 

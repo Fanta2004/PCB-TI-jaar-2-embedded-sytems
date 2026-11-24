@@ -38,7 +38,11 @@ pico_sdk_init()
 add_executable(PCB 
                 main.c
                 led-disp.c
+                led-strip.c
                 )
+
+pico_generate_pio_header(PCB 
+        ${CMAKE_CURRENT_LIST_DIR}/led-strip.pio)
 
 pico_set_program_name(PCB "PCB")
 pico_set_program_version(PCB "0.1")
@@ -50,7 +54,9 @@ pico_enable_stdio_usb(PCB 1)
 # Add the standard library to the build
 target_link_libraries(PCB
         pico_stdlib
-        hardware_spi)
+        hardware_spi
+        hardware_pio
+        )
 
 # Add the standard include files to the build
 target_include_directories(PCB PRIVATE
