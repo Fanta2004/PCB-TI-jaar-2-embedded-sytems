@@ -28,6 +28,23 @@
 #define REMOTE_MARTIJN_CMD_MUTE      0x0412
 #define REMOTE_MARTIJN_CMD_VOL_DOWN  0x008A
 
+// ==========================================
+// SC9148B afstandsbediening (alleen het key-nummer)
+// ==========================================
+#define SC9148_CMD_KEY_1    0x01
+#define SC9148_CMD_KEY_2    0x02
+#define SC9148_CMD_KEY_3    0x03
+#define SC9148_CMD_KEY_4    0x04
+#define SC9148_CMD_KEY_5    0x05
+#define SC9148_CMD_KEY_6    0x06
+#define SC9148_CMD_KEY_7    0x07
+#define SC9148_CMD_KEY_8    0x08
+#define SC9148_CMD_KEY_9    0x09
+#define SC9148_CMD_KEY_0    0x0A
+#define SC9148_CMD_POWER    0x0B
+#define SC9148_CMD_CH_UP    0x0C
+#define SC9148_CMD_CH_DOWN  0x0D
+
 // Logische acties waar het programma mee werkt
 typedef enum {
     IR_ACT_NONE = 0,
@@ -70,6 +87,22 @@ static inline ir_action_t remotes_lookup(uint16_t key) {
         if (ir_keymap[i].key == key) return ir_keymap[i].action;
     }
     return IR_ACT_NONE;
+}
+
+// SC9148B: key-nummer (1..13) -> actie
+static inline ir_action_t remotes_lookup_sc9148(uint8_t code) {
+    switch (code) {
+        case SC9148_CMD_KEY_1:   return IR_ACT_GOTO_1;
+        case SC9148_CMD_KEY_2:   return IR_ACT_GOTO_2;
+        case SC9148_CMD_KEY_3:   return IR_ACT_GOTO_3;
+        case SC9148_CMD_KEY_4:   return IR_ACT_GOTO_4;
+        case SC9148_CMD_KEY_5:   return IR_ACT_OK;
+        case SC9148_CMD_KEY_6:   return IR_ACT_BACK;
+        case SC9148_CMD_CH_UP:   return IR_ACT_NEXT;
+        case SC9148_CMD_CH_DOWN: return IR_ACT_PREV;
+        case SC9148_CMD_POWER:   return IR_ACT_POWER;
+        default:                 return IR_ACT_NONE;
+    }
 }
 
 #endif // REMOTES_H

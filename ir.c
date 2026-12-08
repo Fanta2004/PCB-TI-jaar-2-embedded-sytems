@@ -116,3 +116,13 @@ bool ir_read_command(uint8_t *out_addr, uint8_t *out_cmd) {
         }
     }
 }
+
+bool ir_poll_raw(uint32_t *out_raw) {
+    if (pio_sm_is_rx_fifo_empty(ir_pio, ir_sm)) return false;
+    *out_raw = pio_sm_get(ir_pio, ir_sm);
+    return true;
+}
+
+bool ir_decode_nec(uint32_t raw, uint16_t *out_addr16, uint8_t *out_cmd) {
+    return decode_nec_word(raw, out_addr16, out_cmd);
+}

@@ -39,3 +39,6 @@ void rotary_pot_update(void) {
 }
 int rotary_pot_get_brightness(void) { return brightness_now; }
 uint16_t rotary_pot_get_raw(void)  { return potmeter_get_raw(); }
+int rotary_pot_get_led_count(void)  { return led_count; }
+int rotary_pot_get_color_mode(void) { return color_mode; }
+void rotary_pot_set_color_mode(int mode) { color_mode = mode; }

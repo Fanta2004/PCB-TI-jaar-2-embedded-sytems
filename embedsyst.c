@@ -52,7 +52,8 @@ static uint32_t last_tick_time = 0;
 // 4. WS2812B LEDS (pin uit pins_config.h)
 #define WS2812_PIN         MENU_WS2812_PIN
 #define MENU_LEDS_COUNT    MENU_NUM_LEDS
-static int led_color_mode = 0; 
+static const char *const color_names[5] = {"UIT", "ROOD", "GROEN", "BLAUW", "WIT"};
+#define IR_DEBUG 1   // 1 = print elk ontvangen IR-frame (ruw) in de seriele monitor
 
 // PIO programma voor WS2812B
 static const uint16_t ws2812_instructions[] = {
@@ -86,23 +87,35 @@ static void init_ws2812_hw(void) {
     pio_sm_set_enabled(ws2812_pio, ws2812_sm, true);
 }
 
-static inline void put_pixel_rgb(uint8_t r, uint8_t g, uint8_t b) {
-    uint8_t r_s = (r * MENU_BRIGHTNESS_PERCENT) / 100;
-    uint8_t g_s = (g * MENU_BRIGHTNESS_PERCENT) / 100;
-    uint8_t b_s = (b * MENU_BRIGHTNESS_PERCENT) / 100;
+static inline void put_pixel_rgb(uint8_t r, uint8_t g, uint8_t b, int brightness) {
+    uint8_t r_s = (r * brightness) / 100;
+    uint8_t g_s = (g * brightness) / 100;
+    uint8_t b_s = (b * brightness) / 100;
     uint32_t grb = ((uint32_t)g_s << 16) | ((uint32_t)r_s << 8) | (uint32_t)b_s;
     pio_sm_put_blocking(ws2812_pio, ws2812_sm, grb << 8u);
 }
 
-static void set_ws2812_color(int mode) {
+// Spiegelt de actuele LED-staat (rotary/pot-module) naar de menu-strip
+static void mirror_ws2812(int count, int mode, int brightness) {
     uint8_t r = 0, g = 0, b = 0;
     if (mode == 1) r = 255;
     else if (mode == 2) g = 255;
     else if (mode == 3) b = 255;
     else if (mode == 4) { r = 255; g = 255; b = 255; }
-
     for (int i = 0; i < MENU_LEDS_COUNT; i++) {
-        put_pixel_rgb(r, g, b);
+        if (i < count) put_pixel_rgb(r, g, b, brightness);
+        else           put_pixel_rgb(0, 0, 0, 0);
+    }
+}
+
+static void sync_menu_strip(void) {
+    static int l_cnt = -1, l_col = -1, l_br = -1;
+    int cnt = rotary_pot_get_led_count();
+    int col = rotary_pot_get_color_mode();
+    int br  = rotary_pot_get_brightness();
+    if (cnt != l_cnt || col != l_col || br != l_br) {
+        mirror_ws2812(cnt, col, br);
+        l_cnt = cnt; l_col = col; l_br = br;
     }
 }
 
@@ -141,10 +154,9 @@ void draw_menu(void) {
         oled_print_line(1, 3, "Terug = Hoofdmenu");
     } else if (current_menu == STATE_WS2812B) {
         oled_print_line(1, 0, "[ WS2812B LEDS ]");
-        const char *color_names[] = {"UIT", "ROOD", "GROEN", "BLAUW", "WIT"};
-        oled_printf_line(1, 1, "Kleur : %s", color_names[led_color_mode]);
-        oled_print_line(1, 2, "OK = Wissel Kleur");
-        oled_print_line(1, 3, "Terug = Hoofdmenu");
+        oled_printf_line(1, 1, "Kleur: %s", color_names[rotary_pot_get_color_mode()]);
+        oled_printf_line(1, 2, "LED:%d/%d Hel:%3d%%", rotary_pot_get_led_count(), MENU_LEDS_COUNT, rotary_pot_get_brightness());
+        oled_print_line(1, 3, "OK=Kleur Terug=<");
     }
     oled_update(1);
 
@@ -153,8 +165,7 @@ void draw_menu(void) {
     oled_print_line(2, 0, "=== SYSTEEM STATUS ===");
     oled_printf_line(2, 1, "Enc: %d | ADC: %u", encoder_count, adc_val);
     oled_printf_line(2, 2, "Vol: %3u%% | Tim:%lu", volume_pct, (unsigned long)timer_seconds);
-    const char *color_names_s2[] = {"UIT", "ROOD", "GROEN", "BLAUW", "WIT"};
-    oled_printf_line(2, 3, "LED: %s", color_names_s2[led_color_mode]);
+    oled_printf_line(2, 3, "LED:%s %d/%d", color_names[rotary_pot_get_color_mode()], rotary_pot_get_led_count(), MENU_LEDS_COUNT);
     oled_update(2);
 }
 
@@ -190,7 +201,7 @@ int main() {
 
     // WS2812 init (op PIO1)
     init_ws2812_hw();
-    set_ws2812_color(0);
+    sync_menu_strip();
 
     uint32_t loop_counter = 0;
 
@@ -244,14 +255,28 @@ int main() {
         }
 
         // --- 2. IR AFSTANDSBEDIENING VERWERKEN ---
-        uint16_t addr16 = 0;
-        uint8_t cmd = 0;
-        if (ir_poll_command_16bit(&addr16, &cmd)) {
-            uint16_t unique_key = ((addr16 & 0xFF) << 8) | cmd;
-            ir_action_t act = remotes_lookup(unique_key);
+        uint32_t raw = 0;
+        if (ir_poll_raw(&raw)) {
+            uint16_t addr16 = 0;
+            uint8_t cmd = 0;
+            ir_action_t act = IR_ACT_NONE;
+            bool nec_ok = ir_decode_nec(raw, &addr16, &cmd);
+
+            if (nec_ok) {
+                act = remotes_lookup(((addr16 & 0xFF) << 8) | cmd);       // remote 1 + Martijn
+                if (act == IR_ACT_NONE) act = remotes_lookup_sc9148(cmd); // SC9148B (cmd-byte)
+            } else {
+                // Geen geldige NEC (cmd-inverse klopt niet): probeer dezelfde tabellen op de ruwe bytes
+                uint16_t key = (uint16_t)(((raw & 0xFF) << 8) | ((raw >> 16) & 0xFF));
+                act = remotes_lookup(key);
+                if (act == IR_ACT_NONE) act = remotes_lookup_sc9148((uint8_t)((raw >> 16) & 0xFF));
+                if (act == IR_ACT_NONE) act = remotes_lookup_sc9148((uint8_t)(raw & 0xFF));
+            }
+#if IR_DEBUG
+            printf("IR raw=0x%08lX nec=%d actie=%d\r\n", (unsigned long)raw, nec_ok, (int)act);
+#endif
 
             if (act == IR_ACT_NONE) {
-                printf("IR: onbekende code 0x%04X\r\n", unique_key);
             }
             else if (act == IR_ACT_POWER) {
                 oled_is_on = !oled_is_on;
@@ -284,8 +309,7 @@ int main() {
                         last_tick_time = to_ms_since_boot(get_absolute_time());
                     }
                     else if (current_menu == STATE_WS2812B && (act == IR_ACT_OK || act == IR_ACT_NEXT)) {
-                        led_color_mode = (led_color_mode + 1) % 5;
-                        set_ws2812_color(led_color_mode);
+                        rotary_pot_set_color_mode((rotary_pot_get_color_mode() + 1) % 5);
                     }
                 }
                 draw_menu();
@@ -299,6 +323,7 @@ int main() {
             }
         }
         rotary_pot_update();
+        sync_menu_strip();
         sleep_ms(10);
     }
 
