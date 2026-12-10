@@ -117,32 +117,3 @@ if (ir_toets == IR_OK)    rpl_next_color();
 if (ir_toets == IR_PLUS)  rpl_set_led_count(rpl_get_led_count() + 1);
 if (ir_toets == IR_MIN)   rpl_set_led_count(rpl_get_led_count() - 1);
 ```
-
-## Overstappen vanuit je oude losse bestanden
-
-| Oud | Nieuw |
-|---|---|
-| `rotary_pot_init()` | `rpl_init()` |
-| `rotary_pot_update()` | `rpl_update()` |
-| `rotary_pot_get_led_count()` | `rpl_get_led_count()` |
-| `rotary_pot_get_color_mode()` (int 0–4) | `rpl_get_color()` (enum, zelfde waarden) |
-| `rotary_pot_set_color_mode(m)` | `rpl_set_color(m)` |
-| `rotary_pot_get_brightness()` | `rpl_get_brightness()` |
-| `rotary_pot_get_raw()` | `rpl_get_raw()` |
-| `rotary_pot_get_position()` | `rpl_get_position()` |
-
-In je CMake kun je `leds.c rotary.c potmeter.c rotary_pot_logic.c` vervangen door `rpl.c`.
-`leds.h/.c`, `rotary.h/.c`, `potmeter.h/.c`, `rotary_pot_logic.h/.c` en `pins.h` zijn dan niet meer nodig.
-
-## Wat er t.o.v. je oude code is verbeterd
-
-- **Bug:** `rotary_pot_get_position()` riep zichzelf aan (oneindige recursie → crash zodra je
-  `embedsyst.c` hem aanroept). Nu is er een echte, onbegrensde encoder-teller.
-- **Knop:** hield je de knop ingedrukt, dan wisselde de kleur elke 200 ms door. Nu één wissel per druk.
-- **Namen:** `ENCODER_CLK`, `NUM_LEDS`, `WS2812_PIN` enz. kunnen botsen met defines in andermans
-  code. Alles heeft nu het voorvoegsel `RPL_` / `rpl_`.
-- **PIO en pinnen** zijn instelbaar zonder de library aan te passen.
-- `rotary_pot_logic.h` miste `#include <stdint.h>` (voor `uint16_t`).
-- Geen `printf` meer in de library (aan te zetten met `RPL_DEBUG=1`).
-- De potmeter-uitlezing blokkeert nu hooguit 1× per 10 ms (~2,4 ms) i.p.v. bij elke aanroep.
-- `adc_select_input()` wordt vóór elke meting gezet, zodat andere ADC-code niet in de weg zit.
