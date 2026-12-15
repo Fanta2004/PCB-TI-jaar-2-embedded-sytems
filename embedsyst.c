@@ -38,7 +38,8 @@ static bool oled_is_on = true;
 #define ENCODER_SW  MENU_ENCODER_SW
 static int encoder_count = 0;
 static int last_encoder_clk = 1;
-static int last_encoder_sw = 1;
+static int sw_low_count = 0;          // debounce: hoeveel loops de knop al laag is
+#define SW_CONFIRM_LOOPS 4            // ~25 ms laag nodig voor een geldige druk
 static int last_rpl_pos = 0;
 
 // 2. ADC / Volume (komt van de rpl-potmeter)
@@ -224,11 +225,12 @@ int main() {
 
     ir_init();
 
+#if MENU_ENCODER_PRESENT
     gpio_init(ENCODER_CLK); gpio_set_dir(ENCODER_CLK, GPIO_IN); gpio_pull_up(ENCODER_CLK);
     gpio_init(ENCODER_DT);  gpio_set_dir(ENCODER_DT, GPIO_IN);  gpio_pull_up(ENCODER_DT);
     gpio_init(ENCODER_SW);  gpio_set_dir(ENCODER_SW, GPIO_IN);  gpio_pull_up(ENCODER_SW);
     last_encoder_clk = gpio_get(ENCODER_CLK);
-    last_encoder_sw  = gpio_get(ENCODER_SW);
+#endif
 
     init_ws2812_hw();
     sync_menu_strip();
@@ -250,6 +252,7 @@ int main() {
             draw_menu();
         }
 
+#if MENU_ENCODER_PRESENT
         // --- Menu-encoder (pinnen 2, 3, 4) ---
         int curr_clk = gpio_get(ENCODER_CLK);
         if (last_encoder_clk == 0 && curr_clk == 1) {
@@ -264,21 +267,26 @@ int main() {
         }
         last_encoder_clk = curr_clk;
 
-        int curr_sw = gpio_get(ENCODER_SW);
-        if (last_encoder_sw == 1 && curr_sw == 0) {
-            if (!oled_is_on) {
-                oled_is_on = true;
-                oled_init();
-                draw_menu();
-            } else if (current_menu == STATE_MENU_HOME) {
-                enter_menu(selected_index);
-                draw_menu();
-            } else {
-                current_menu = STATE_MENU_HOME;
-                draw_menu();
+        // Drukknop: moet SW_CONFIRM_LOOPS achter elkaar laag zijn (korte storingspieken tellen niet)
+        if (gpio_get(ENCODER_SW) == 0) {
+            if (sw_low_count < 255) sw_low_count++;
+            if (sw_low_count == SW_CONFIRM_LOOPS) {
+                if (!oled_is_on) {
+                    oled_is_on = true;
+                    oled_init();
+                    draw_menu();
+                } else if (current_menu == STATE_MENU_HOME) {
+                    enter_menu(selected_index);
+                    draw_menu();
+                } else {
+                    current_menu = STATE_MENU_HOME;
+                    draw_menu();
+                }
             }
+        } else {
+            sw_low_count = 0;
         }
-        last_encoder_sw = curr_sw;
+#endif
 
         // Timer bijhouden
         if (timer_running) {

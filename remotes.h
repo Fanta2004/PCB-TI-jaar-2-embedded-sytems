@@ -70,8 +70,16 @@ static inline ir_action_t remotes_lookup_in(const ir_keymap_entry_t *map, size_t
     for (size_t i = 0; i < n; i++) if (map[i].code == code) return map[i].action;
     return IR_ACT_NONE;
 }
+// NEC: eerst de volledige code (adres+commando). Past die niet, dan alleen op het commando-byte,
+// net als in de oorspronkelijke code (dan werkt de remote ook als het adres afwijkt).
 static inline ir_action_t remotes_lookup_nec(uint16_t key) {
-    return remotes_lookup_in(nec_keymap, sizeof(nec_keymap) / sizeof(nec_keymap[0]), key);
+    const size_t n = sizeof(nec_keymap) / sizeof(nec_keymap[0]);
+    ir_action_t act = remotes_lookup_in(nec_keymap, n, key);
+    if (act != IR_ACT_NONE) return act;
+    for (size_t i = 0; i < n; i++) {
+        if ((nec_keymap[i].code & 0xFF) == (key & 0xFF)) return nec_keymap[i].action;
+    }
+    return IR_ACT_NONE;
 }
 static inline ir_action_t remotes_lookup_sc9148(uint16_t word) {
     return remotes_lookup_in(sc9148_keymap, sizeof(sc9148_keymap) / sizeof(sc9148_keymap[0]), word);

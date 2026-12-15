@@ -90,4 +90,4 @@ static inline bool sc9148_take(sc9148_t *d, uint16_t *out_word) {
     return true;
 }
 
-#endif /* SC9148_DECODE_H */
+#endif

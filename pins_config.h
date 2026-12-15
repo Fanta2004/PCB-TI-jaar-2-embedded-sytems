@@ -26,6 +26,9 @@
 #define MENU_ENCODER_SW         4
 #define MENU_WS2812_PIN         5
 #define MENU_NUM_LEDS           8
+// Zit er echt een tweede draaiknop met drukknop op GP2/3/4? Zo niet: zet op 0.
+// (Losse, niet-aangesloten pinnen vangen storing op, bv. van de LED-strip op GP5.)
+#define MENU_ENCODER_PRESENT    1
 #define MENU_BRIGHTNESS_PERCENT 1
 
 // ------------------------------------------------------------
