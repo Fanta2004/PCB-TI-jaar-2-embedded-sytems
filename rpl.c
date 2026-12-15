@@ -206,14 +206,21 @@ static bool pot_process(void) {
 
     uint16_t raw = pot_read_averaged();
 
-    /* Deadzone: kleine ruis negeren */
-    if (abs((int)raw - (int)s_raw) >= RPL_POT_DEADZONE) {
+    /* Deadzone: kleine ruis negeren. Aan de uiteinden altijd bijwerken, anders blijft de
+     * waarde tot (deadzone-1) stappen voor het einde hangen en haal je nooit 0 % / 100 %. */
+    if (abs((int)raw - (int)s_raw) >= RPL_POT_DEADZONE ||
+        raw >= RPL_POT_RAW_MAX || raw <= RPL_POT_RAW_MIN) {
         s_raw = raw;
     }
 
-    int index = (s_raw * 99) / 4095;
+    /* Schaal het bereik dat de potmeter echt haalt (bv. 0..4085) naar 0..4095 */
+    int scaled = ((int)s_raw - RPL_POT_RAW_MIN) * 4095 / (RPL_POT_RAW_MAX - RPL_POT_RAW_MIN);
+    if (scaled < 0) scaled = 0;
+    if (scaled > 4095) scaled = 4095;
+
+    int index = (scaled * 99 + 2047) / 4095;          /* afronden i.p.v. afkappen */
     if (index > 99) index = 99;
-    int pct = (pot_log_lut[index] * 100) / 4095;
+    int pct = (pot_log_lut[index] * 100 + 2047) / 4095;
     if (pct > 100) pct = 100;
 
     bool changed = (pct != s_brightness);

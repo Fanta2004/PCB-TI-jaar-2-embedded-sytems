@@ -39,7 +39,7 @@
 
 /* ---------- LED strip ---------- */
 #ifndef RPL_NUM_LEDS
-#define RPL_NUM_LEDS          8    /* aantal LEDs op de strip */
+#define RPL_NUM_LEDS          5    /* aantal LEDs op de strip */
 #endif
 #ifndef RPL_START_LED_COUNT
 #define RPL_START_LED_COUNT   2    /* aantal LEDs dat bij opstarten aan staat */
@@ -69,6 +69,12 @@
 #endif
 #ifndef RPL_POT_DEADZONE
 #define RPL_POT_DEADZONE      15   /* ruisfilter: kleinere schommelingen (in ADC-stappen) negeren */
+#endif
+#ifndef RPL_POT_RAW_MIN
+#define RPL_POT_RAW_MIN       0      /* laagste ruwe ADC-waarde die jouw potmeter echt haalt */
+#endif
+#ifndef RPL_POT_RAW_MAX
+#define RPL_POT_RAW_MAX       4075   /* hoogste waarde die de potmeter haalt (minus marge); daarboven = 100 % */
 #endif
 #ifndef RPL_POT_INTERVAL_MS
 #define RPL_POT_INTERVAL_MS   10   /* potmeter maximaal elke 10 ms meten (meting kost ~2,4 ms) */
