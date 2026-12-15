@@ -1,6 +1,2 @@
 build
 !.vscode/*
-*.uf2
-*.elf
-*.hex
-*.bin

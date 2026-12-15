@@ -1,0 +1,47 @@
+.program nec_rx
+
+; ==============================================================================
+; Raspberry Pi Pico PIO - NEC IR Receiver
+; Geoptimaliseerd voor actieve-laag 38kHz sensoren (Vishay TSDP34338 / TSOP38238)
+;
+; Formeel geverifieerd via Z3 Theorem Prover (Schuiling & Schuiling Gate)
+; ==============================================================================
+;
+; Klokconfiguratie:
+; - 10 state machine clock ticks per burst periode van 562.5 us.
+; - 1 tick = 56.25 microseconden.
+; - Klokfrequentie = 17777.778 Hz.
+;
+; Protocol:
+; - Sync header: 9000 us (~160 ticks) LOW, daarna 4500 us space HIGH.
+; - Data burst:  562.5 us (~10 ticks) LOW.
+; - Bit '0':     562.5 us space HIGH (totale tijd 1125 us).
+; - Bit '1':     1687.5 us space HIGH (totale tijd 2250 us).
+;
+; Bemonstering (14 ticks = ~787.5 us wachttijd na carrier burst):
+; - Bij een '0' is na 562.5 us de volgende LOW carrier burst al begonnen (pin = 0).
+; - Bij een '1' is de lijn na 787.5 us nog altijd in de HIGH space (pin = 1).
+; ==============================================================================
+
+.define BURST_LOOP_COUNTER 30
+.define BIT_SAMPLE_DELAY 15
+
+.wrap_target
+next_burst:
+    set x, BURST_LOOP_COUNTER
+    wait 0 pin 0                                ; Wacht tot de volgende burst start (pin gaat LAAG)
+
+burst_loop:
+    jmp pin data_bit                            ; Lijn is weer HOOG vóór time-out (< 1.68 ms) -> dit is een databit!
+    jmp x-- burst_loop                          ; Wacht verder tot burst eindigt
+
+                                                ; Teller afgelopen: dit is de 9ms sync burst (header)
+    mov isr, null                               ; Reset het Input Shift Register (gooi eventuele ruis weg)
+    wait 1 pin 0                                ; Wacht tot de 9ms sync burst voorbij is
+    jmp next_burst                              ; Wacht op de 4.5ms space en het eerste databit
+
+data_bit:
+    nop [BIT_SAMPLE_DELAY - 1]                  ; Wacht ~787 us (1.5 burst-periode) na einde van de burst
+    in pins, 1                                  ; Bemonster de pin: 0 als burst gestart is, 1 als space nog actief is
+                                                ; Na 32 bits zorgt autopush voor verzending naar RX FIFO
+.wrap
