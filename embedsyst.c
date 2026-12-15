@@ -161,9 +161,11 @@ void draw_menu(void) {
 
     // --- SCHERM 2: Systeem Status & Telemetrie ---
     oled_clear(2);
-    oled_print_line(2, 0, "=== SYSTEEM STATUS ===");
-    oled_printf_line(2, 1, "Enc: %d | ADC: %u", encoder_count, adc_val);
-    oled_printf_line(2, 2, "Vol: %3u%% | Tim:%lu", volume_pct, (unsigned long)timer_seconds);
+    oled_print_line(2, 0, "=SYSTEEM STATUS===");
+    //oled_printf_line(2, 1, "Enc: %d | ADC: %u", encoder_count, adc_val);
+    oled_printf_line(2, 2, "Tim:%lu", (unsigned long)timer_seconds);
+    oled_printf_line(2, 2, "Vol: %3u%%", volume_pct);
+    //oled_printf_line(2, 2, "Vol: %3u%% | Tim:%lu", volume_pct, (unsigned long)timer_seconds);
     oled_printf_line(2, 3, "LED:%s %d/%d", rpl_color_name(rpl_get_color()), rpl_get_led_count(), RPL_NUM_LEDS);
     oled_update(2);
 }
